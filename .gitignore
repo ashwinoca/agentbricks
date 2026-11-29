@@ -1,0 +1,13 @@
+# Databricks credentials / local config
+.databrickscfg
+.env
+.env.*
+*.pem
+.databricks/
+
+# Python / editors
+__pycache__/
+.venv/
+.vscode/
+.idea/
+.DS_Store

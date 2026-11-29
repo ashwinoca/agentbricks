@@ -1,0 +1,116 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "id": "a0000000000000000000000000000001",
+        "question": [
+          "Search for Noble Regional Wellness Center"
+        ]
+      },
+      {
+        "id": "a0000000000000000000000000000002",
+        "question": [
+          "Is there a facility called Sunshine Pediatric Dental Clinic?"
+        ]
+      },
+      {
+        "id": "a0000000000000000000000000000003",
+        "question": [
+          "Find Noble Regional Clinic in Boston"
+        ]
+      }
+    ]
+  },
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "healthcare.hco.facility_name_search_index"
+      },
+      {
+        "identifier": "healthcare.hco.healthcare_facilities_embeddings",
+        "column_configs": [
+          {
+            "column_name": "city",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "facility_name",
+            "description": [
+              "Name of the healthcare facility (HCO)."
+            ],
+            "synonyms": [
+              "facility",
+              "hospital",
+              "clinic",
+              "center",
+              "HCO"
+            ]
+          },
+          {
+            "column_name": "facility_name_embedding",
+            "exclude": true
+          },
+          {
+            "column_name": "facility_type",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "full_address_embedding",
+            "exclude": true
+          },
+          {
+            "column_name": "state",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          }
+        ]
+      }
+    ]
+  },
+  "instructions": {
+    "sql_functions": [
+      {
+        "id": "b0000000000000000000000000000001",
+        "identifier": "healthcare.hco.search_facility"
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "c0000000000000000000000000000001",
+        "question": [
+          "Search for facility Noble Regional Wellness Center"
+        ],
+        "sql": [
+          "SELECT * FROM healthcare.hco.search_facility('Noble Regional Wellness Center', NULL, NULL)"
+        ]
+      },
+      {
+        "id": "c0000000000000000000000000000002",
+        "question": [
+          "Find Noble Regional Clinic in Boston, MA"
+        ],
+        "sql": [
+          "SELECT * FROM healthcare.hco.search_facility('Noble Regional Clinic', 'Boston', 'MA')"
+        ]
+      }
+    ],
+    "text_instructions": [
+      {
+        "id": "d0000000000000000000000000000001",
+        "content": [
+          "## PURPOSE\n",
+          "- Find healthcare facilities by name and confirm whether they exist.\n\n",
+          "## CONSTRAINTS\n",
+          "- Whenever the user asks to search for, find, or asks about a facility, ALWAYS call healthcare.hco.search_facility(search_name, search_city, search_state) first. Pass only the facility name as search_name; pass city/state only if the user gave them, else NULL.\n",
+          "- Never look up facilities with LIKE or equality on healthcare_facilities_embeddings.facility_name; the function is the only source for existence checks.\n\n",
+          "## Instructions you must follow when providing summaries\n",
+          "- If status = 'NOT_AVAILABLE', reply only with the message column (e.g. 'Facility X is not available.').\n",
+          "- If status = 'FOUND', list each facility_id, facility_name, facility_type and full_address returned."
+        ]
+      }
+    ]
+  }
+}
