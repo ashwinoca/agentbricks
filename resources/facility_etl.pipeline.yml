@@ -1,0 +1,16 @@
+resources:
+  pipelines:
+    facility_etl:
+      name: facility_etl
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.facility_schema.name}
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      root_path: ../src/pipelines/facility_etl
+      libraries:
+        - glob:
+            include: ../src/pipelines/facility_etl/transformations/**
+      configuration:
+        landing_path: /Volumes/${var.catalog}/${resources.schemas.facility_schema.name}/landing/facilities/
+        embedding_endpoint: ${var.embedding_endpoint}

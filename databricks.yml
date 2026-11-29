@@ -1,0 +1,56 @@
+# Facility Search solution: CSV -> Lakeflow pipeline (clean + embeddings) -> vector index
+# -> UC search function -> Genie Agent.
+#
+#   databricks bundle deploy -t dev            # schema, volume, pipeline, job
+#   databricks bundle run facility_setup -t dev  # load CSV, embeddings, index, functions, Genie Agent
+#
+bundle:
+  name: facility-search
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Catalog that holds the schema (must already exist).
+    default: healthcare
+  schema:
+    description: Schema for tables, volume, index and functions.
+    default: hco
+  vs_endpoint:
+    description: Vector search endpoint that hosts the index.
+    default: facility_search_endpoint
+  embedding_endpoint:
+    description: Embedding model endpoint (same model as system.ai.gte-large-en, 1024 dims).
+    default: databricks-gte-large-en
+  genie_title:
+    description: Title of the Genie Agent (unique per target; used to find it on re-runs).
+    default: Facility Search Agent
+  warehouse_id:
+    description: SQL warehouse used by the Genie Agent.
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  dev:
+    default: true
+    mode: development
+    workspace:
+      profile: community
+    variables:
+      schema: hco_dev
+      genie_title: Facility Search Agent (dev)
+
+  prod:
+    mode: production
+    workspace:
+      profile: community
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      schema: hco
+    resources:
+      # The endpoint is only managed in prod; dev reuses it.
+      vector_search_endpoints:
+        facility_search_endpoint:
+          name: ${var.vs_endpoint}
+          endpoint_type: STANDARD

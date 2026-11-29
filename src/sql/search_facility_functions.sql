@@ -1,9 +1,12 @@
--- Tool for the Agent Bricks Supervisor Agent "Facility Search Agent".
--- Searches healthcare.hco.facility_name_search_index (facility_name_embedding, gte-large-en, 1024-dim)
--- and verifies the candidates so the agent can tell "facility present" from "not available".
+-- UC functions used as the Genie Agent's facility search tool.
+-- search_facility() queries {{catalog}}.{{schema}}.facility_name_search_index (facility_name_embedding,
+-- gte-large-en, 1024 dims) and verifies the candidates so the agent can tell "present" from "not available".
+--
+-- Placeholders {{catalog}}, {{schema}}, {{embedding_endpoint}} are filled in by src/jobs/create_functions.py.
+-- Each statement must end with ';' at the end of a line.
 
 -- Normalizes a facility name for comparison: lowercase, punctuation removed, centre -> center.
-CREATE OR REPLACE FUNCTION healthcare.hco.normalize_facility_name(name STRING)
+CREATE OR REPLACE FUNCTION {{catalog}}.{{schema}}.normalize_facility_name(name STRING)
 RETURNS STRING
 COMMENT 'Normalizes a facility name (lowercase, no punctuation, centre->center) for matching.'
 RETURN trim(regexp_replace(
@@ -12,7 +15,7 @@ RETURN trim(regexp_replace(
            '\\bcentre\\b', 'center'),
          ' +', ' '));
 
-CREATE OR REPLACE FUNCTION healthcare.hco.search_facility(
+CREATE OR REPLACE FUNCTION {{catalog}}.{{schema}}.search_facility(
   search_name  STRING COMMENT 'Facility name to look up, e.g. "Noble Regional Wellness Center". Name only, no city or state.',
   search_city  STRING DEFAULT NULL COMMENT 'Optional city the user mentioned, e.g. "Denver". NULL if not given.',
   search_state STRING DEFAULT NULL COMMENT 'Optional state code the user mentioned, e.g. "CO". NULL if not given.'
@@ -35,23 +38,23 @@ RETURN
     -- Semantic candidates (handles typos / wording) ...
     SELECT facility_id, facility_name, facility_type, full_address, city, state, postal_code
     FROM vector_search(
-      index        => 'healthcare.hco.facility_name_search_index',
-      query_vector => ai_query('databricks-gte-large-en', search_name, returnType => 'ARRAY<DOUBLE>'),
+      index        => '{{catalog}}.{{schema}}.facility_name_search_index',
+      query_vector => ai_query('{{embedding_endpoint}}', search_name, returnType => 'ARRAY<DOUBLE>'),
       num_results  => 20)
     UNION
     -- ... plus keyword candidates (exact words in the name).
     SELECT facility_id, facility_name, facility_type, full_address, city, state, postal_code
     FROM vector_search(
-      index        => 'healthcare.hco.facility_name_search_index',
-      query_vector => ai_query('databricks-gte-large-en', search_name, returnType => 'ARRAY<DOUBLE>'),
+      index        => '{{catalog}}.{{schema}}.facility_name_search_index',
+      query_vector => ai_query('{{embedding_endpoint}}', search_name, returnType => 'ARRAY<DOUBLE>'),
       query_text   => search_name,
       query_type   => 'HYBRID',
       num_results  => 20)
   ),
   scored AS (
     SELECT c.*,
-           healthcare.hco.normalize_facility_name(search_name)     AS qn,
-           healthcare.hco.normalize_facility_name(c.facility_name) AS fn
+           {{catalog}}.{{schema}}.normalize_facility_name(search_name)     AS qn,
+           {{catalog}}.{{schema}}.normalize_facility_name(c.facility_name) AS fn
     FROM candidates c
     -- Genie sometimes passes the string 'NULL' or '' for "no filter"; treat those as no filter.
     WHERE (coalesce(upper(trim(search_city)), 'NULL')  IN ('NULL', '') OR lower(trim(c.city))  = lower(trim(search_city)))

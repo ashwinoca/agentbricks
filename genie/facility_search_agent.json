@@ -25,10 +25,10 @@
   "data_sources": {
     "tables": [
       {
-        "identifier": "healthcare.hco.facility_name_search_index"
+        "identifier": "{{catalog}}.{{schema}}.facility_name_search_index"
       },
       {
-        "identifier": "healthcare.hco.healthcare_facilities_embeddings",
+        "identifier": "{{catalog}}.{{schema}}.healthcare_facilities_embeddings",
         "column_configs": [
           {
             "column_name": "city",
@@ -74,7 +74,7 @@
     "sql_functions": [
       {
         "id": "b0000000000000000000000000000001",
-        "identifier": "healthcare.hco.search_facility"
+        "identifier": "{{catalog}}.{{schema}}.search_facility"
       }
     ],
     "example_question_sqls": [
@@ -84,7 +84,7 @@
           "Search for facility Noble Regional Wellness Center"
         ],
         "sql": [
-          "SELECT * FROM healthcare.hco.search_facility('Noble Regional Wellness Center', NULL, NULL)"
+          "SELECT * FROM {{catalog}}.{{schema}}.search_facility('Noble Regional Wellness Center', NULL, NULL)"
         ]
       },
       {
@@ -93,7 +93,7 @@
           "Find Noble Regional Clinic in Boston, MA"
         ],
         "sql": [
-          "SELECT * FROM healthcare.hco.search_facility('Noble Regional Clinic', 'Boston', 'MA')"
+          "SELECT * FROM {{catalog}}.{{schema}}.search_facility('Noble Regional Clinic', 'Boston', 'MA')"
         ]
       }
     ],
@@ -104,7 +104,7 @@
           "## PURPOSE\n",
           "- Find healthcare facilities by name and confirm whether they exist.\n\n",
           "## CONSTRAINTS\n",
-          "- Whenever the user asks to search for, find, or asks about a facility, ALWAYS call healthcare.hco.search_facility(search_name, search_city, search_state) first. Pass only the facility name as search_name; pass city/state only if the user gave them, else NULL.\n",
+          "- Whenever the user asks to search for, find, or asks about a facility, ALWAYS call {{catalog}}.{{schema}}.search_facility(search_name, search_city, search_state) first. Pass only the facility name as search_name; pass city/state only if the user gave them, else NULL.\n",
           "- Never look up facilities with LIKE or equality on healthcare_facilities_embeddings.facility_name; the function is the only source for existence checks.\n\n",
           "## Instructions you must follow when providing summaries\n",
           "- If status = 'NOT_AVAILABLE', reply only with the message column (e.g. 'Facility X is not available.').\n",

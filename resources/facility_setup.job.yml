@@ -1,0 +1,75 @@
+resources:
+  jobs:
+    facility_setup:
+      name: facility_setup
+      description: >-
+        End-to-end setup / refresh: copy dataset CSVs to the landing volume, run the facility_etl
+        Lakeflow pipeline (load + embeddings), create or sync the vector index, create the UC search functions,
+        create or update the Facility Search Genie Agent.
+      max_concurrent_runs: 1
+
+      tasks:
+        - task_key: copy_dataset
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/jobs/copy_dataset.py
+            parameters:
+              - --source_dir=${workspace.file_path}/dataset
+              - --target_dir=/Volumes/${var.catalog}/${resources.schemas.facility_schema.name}/landing/facilities
+
+        - task_key: run_facility_etl
+          depends_on:
+            - task_key: copy_dataset
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.facility_etl.id}
+            full_refresh: false
+
+        # Vector index configuration lives here.
+        - task_key: ensure_vector_index
+          depends_on:
+            - task_key: run_facility_etl
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/jobs/ensure_vector_index.py
+            parameters:
+              - --index_name=${var.catalog}.${resources.schemas.facility_schema.name}.facility_name_search_index
+              - --endpoint_name=${var.vs_endpoint}
+              - --source_table=${var.catalog}.${resources.schemas.facility_schema.name}.healthcare_facilities_embeddings
+              - --primary_key=facility_id
+              - --embedding_column=facility_name_embedding
+              - --embedding_dimension=1024
+              - --index_subtype=HYBRID
+              - --pipeline_type=TRIGGERED
+
+        - task_key: create_functions
+          depends_on:
+            - task_key: ensure_vector_index
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/jobs/create_functions.py
+            parameters:
+              - --sql_file=${workspace.file_path}/src/sql/search_facility_functions.sql
+              - --catalog=${var.catalog}
+              - --schema=${resources.schemas.facility_schema.name}
+              - --embedding_endpoint=${var.embedding_endpoint}
+
+        - task_key: ensure_genie_space
+          depends_on:
+            - task_key: create_functions
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/jobs/ensure_genie_space.py
+            parameters:
+              - --template=${workspace.file_path}/genie/facility_search_agent.json
+              - --catalog=${var.catalog}
+              - --schema=${resources.schemas.facility_schema.name}
+              - --warehouse_id=${var.warehouse_id}
+              - --parent_path=${workspace.root_path}/genie
+              - --title=${var.genie_title}
+
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - databricks-sdk>=0.50.0
