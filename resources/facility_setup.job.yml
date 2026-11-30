@@ -4,8 +4,8 @@ resources:
       name: facility_setup
       description: >-
         End-to-end setup / refresh: copy dataset CSVs to the landing volume, run the facility_etl
-        Lakeflow pipeline (load + embeddings), create or sync the vector index, create the UC search functions,
-        create or update the Facility Search Genie Agent.
+        Lakeflow pipeline (load + embeddings), create or sync the vector index, create the UC search functions.
+        The Genie Agent itself is a bundle resource (resources/facility_search_agent.genie_space.yml).
       max_concurrent_runs: 1
 
       tasks:
@@ -52,20 +52,6 @@ resources:
               - --catalog=${var.catalog}
               - --schema=${resources.schemas.facility_schema.name}
               - --embedding_endpoint=${var.embedding_endpoint}
-
-        - task_key: ensure_genie_space
-          depends_on:
-            - task_key: create_functions
-          environment_key: default
-          spark_python_task:
-            python_file: ../src/jobs/ensure_genie_space.py
-            parameters:
-              - --template=${workspace.file_path}/genie/facility_search_agent.json
-              - --catalog=${var.catalog}
-              - --schema=${resources.schemas.facility_schema.name}
-              - --warehouse_id=${var.warehouse_id}
-              - --parent_path=${workspace.root_path}/genie
-              - --title=${var.genie_title}
 
       environments:
         - environment_key: default

@@ -23,9 +23,6 @@ variables:
   embedding_endpoint:
     description: Embedding model endpoint (same model as system.ai.gte-large-en, 1024 dims).
     default: databricks-gte-large-en
-  genie_title:
-    description: Title of the Genie Agent (unique per target; used to find it on re-runs).
-    default: Facility Search Agent
   warehouse_id:
     description: SQL warehouse used by the Genie Agent.
     lookup:
@@ -39,7 +36,6 @@ targets:
       profile: community
     variables:
       schema: hco_dev
-      genie_title: Facility Search Agent (dev)
 
   prod:
     mode: production

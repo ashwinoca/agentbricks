@@ -25,7 +25,7 @@ facility_name_search_index         Delta Sync, HYBRID, facility_name_embedding
         │  create_functions (job task)
         ▼
 search_facility()                  UC SQL function: vector_search + name verification
-        │  ensure_genie_space (job task)
+        │  bundle deploy (genie_spaces resource)
         ▼
 Facility Search Agent              Genie Agent that calls search_facility()
 ```
@@ -40,17 +40,30 @@ Facility Search Agent              Genie Agent that calls search_facility()
 | `resources/facility_setup.job.yml` | Setup job. The **vector index configuration** is here (`ensure_vector_index` parameters). |
 | `src/pipelines/facility_etl/transformations/` | Pipeline SQL: load the CSV, clean it, generate embeddings |
 | `src/sql/search_facility_functions.sql` | UC functions `normalize_facility_name` and `search_facility` (`{{catalog}}` / `{{schema}}` placeholders) |
-| `src/jobs/` | Job task scripts: copy the dataset, create/sync the index, create the functions, create/update the Genie Agent |
-| `genie/facility_search_agent.json` | Genie Agent definition (`serialized_space` template) |
+| `resources/facility_search_agent.genie_space.yml` | Genie Agent as a native bundle resource (`genie_spaces`), with `serialized_space` inline |
+| `src/jobs/` | Job task scripts: copy the dataset, create/sync the index, create the functions |
 | `dataset/` | Source CSV (10,000 facilities) |
 
 ## Deploy and run
 
 ```bash
 databricks bundle validate --strict -t dev
-databricks bundle deploy -t dev               # schema, volume, pipeline, job
-databricks bundle run facility_setup -t dev   # load, embeddings, index, functions, Genie Agent
+databricks bundle deploy -t dev               # schema, volume, pipeline, job, Genie Agent
+databricks bundle run facility_setup -t dev   # load, embeddings, index, functions
 ```
+
+**First deploy to a new target:** Genie checks that its tables and `search_facility` exist when the agent is created,
+and those only exist after `facility_setup` has run. So on a fresh target, run deploy → run → deploy:
+
+```bash
+databricks bundle deploy -t dev               # everything is created; only the Genie Agent fails
+databricks bundle run facility_setup -t dev
+databricks bundle deploy -t dev               # creates the Genie Agent
+```
+
+After that, a plain `bundle deploy` updates the agent in place. To change the agent, edit
+`resources/facility_search_agent.genie_space.yml`, not the UI. UI edits are overwritten on the next deploy.
+To pull UI changes back into the file, use `databricks bundle generate genie-space`.
 
 Run `facility_setup` again after adding or changing CSV files in `dataset/`. Auto Loader picks up only new files, the embeddings are rebuilt, and the index is synced.
 
@@ -58,10 +71,10 @@ Run `facility_setup` again after adding or changing CSV files in `dataset/`. Aut
 
 | Target | Schema | Notes |
 |---|---|---|
-| `dev` (default) | `healthcare.dev_<user>_hco_dev` | Development mode prefixes the schema, job and pipeline names. Reuses the vector search endpoint `facility_search_endpoint`. Genie Agent title: "Facility Search Agent (dev)". |
+| `dev` (default) | `healthcare.dev_<user>_hco_dev` | Development mode prefixes the schema, job and pipeline names. Reuses the vector search endpoint `facility_search_endpoint`. Genie Agent title: "[dev <user>] Facility Search Agent". |
 | `prod` | `healthcare.hco` | Also manages the `facility_search_endpoint` endpoint. If these objects already exist, bind them first (`databricks bundle deployment bind ...`). Existing tables with the pipeline's table names must be dropped or renamed so the pipeline can own them. |
 
-The index and the Genie Agent are created by job tasks rather than as bundle resources. Both check that their source tables exist when they're created, and those tables only exist after the pipeline has run.
+The vector index is created by a job task rather than as a bundle resource, because it needs its source table, which only exists after the pipeline has run. The Genie Agent is a bundle resource, which is why a new target needs the deploy → run → deploy sequence above.
 
 ## Requirements
 
